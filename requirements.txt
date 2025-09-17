@@ -1,0 +1,36 @@
+# Web backend
+fastapi
+uvicorn[standard]
+
+# Background worker
+celery
+redis
+
+numpy==1.26.4
+
+# Vector DB
+chromadb
+
+# Document loaders
+pypdf
+python-docx
+python-multipart
+
+# Embeddings
+sentence-transformers
+transformers
+torch
+huggingface-hub
+
+# Frontend
+streamlit
+requests
+
+# Utilities
+tqdm
+python-dotenv
+
+# LangChain ecosystem
+langchain
+langchain-community
+tiktoken
