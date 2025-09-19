@@ -8,23 +8,21 @@ from core.loaders import LoaderFactory
 from core.splitter import TokenizerSplitter
 from core.adapter import LocalSentenceTransformerAdapter, OpenAIEmbeddingAdapter, EmbeddingAdapter
 from core.chroma_wrapper import ChromaClientWrapper
-from config import UPLOAD_DIR, CHROMA_PERSIST_DIR, CHROMA_COLLECTION, HF_HOME, HF_TOKEN, OPENAI_API_KEY
+from config import UPLOAD_DIR, CHROMA_PERSIST_DIR, CHROMA_COLLECTION, HF_TOKEN, OPENAI_API_KEY
 
 logger = logging.getLogger(__name__)
 
-def _local_cache_path_for_model(model_id: str) -> Optional[str]:
-    if not HF_HOME:
-        return None
-    candidate = os.path.join(HF_HOME, f"models--{model_id.replace('/', '--')}")
-    if os.path.exists(candidate):
-        return os.path.abspath(candidate)
-    alt = os.path.join(HF_HOME, model_id.replace("/", "-"))
-    if os.path.exists(alt):
-        return os.path.abspath(alt)
-    return None
 
 class IngestManager:
-    def __init__(self, model_id: str, provider: str, max_input_tokens: int, local_cache_path: Optional[str] = None):
+    """
+    Orchestrates:
+      - loading files with LoaderFactory
+      - token-aware chunking with TokenizerSplitter
+      - embedding via chosen adapter (local HF adapter or OpenAI adapter)
+      - upserting vectors + metadata to Chroma via ChromaClientWrapper
+    """
+
+    def __init__(self, model_id: str, provider: str, max_input_tokens: int):
         if not model_id:
             raise ValueError("model_id is required")
         if not max_input_tokens or not isinstance(max_input_tokens, int):
@@ -34,29 +32,20 @@ class IngestManager:
         self.provider = provider
         self.max_input_tokens = max_input_tokens
 
-        # prefer explicit cache path, otherwise try heuristic
-        cache_path = None
-        if local_cache_path:
-            cache_path = local_cache_path if os.path.isabs(local_cache_path) else os.path.abspath(local_cache_path)
-            if not os.path.exists(cache_path):
-                cache_path = None
-        if not cache_path:
-            cache_path = _local_cache_path_for_model(model_id)
-
-        if provider == "open_source" and not cache_path:
-            raise RuntimeError(f"Open-source model '{model_id}' requires a local cache path. Provide model_cache or place model under HF_HOME.")
-
-        # instantiate adapter
+        # instantiate adapter: OpenAI (paid) or LocalSentenceTransformer (open-source)
         if provider == "paid" or model_id.startswith("text-"):
-            self.adapter: EmbeddingAdapter = OpenAIEmbeddingAdapter(model_id, max_input_tokens=max_input_tokens, api_key=OPENAI_API_KEY)
+            self.adapter: EmbeddingAdapter = OpenAIEmbeddingAdapter(
+                model_id, max_input_tokens=max_input_tokens, api_key=OPENAI_API_KEY
+            )
         else:
-            self.adapter = LocalSentenceTransformerAdapter(model_id, max_input_tokens=max_input_tokens, cache_root=cache_path, hf_token=HF_TOKEN)
+            self.adapter = LocalSentenceTransformerAdapter(
+                model_id, max_input_tokens=max_input_tokens, hf_token=HF_TOKEN
+            )
 
-        # splitter using the same tokenizer source
-        tokenizer_source = cache_path if cache_path else model_id
-        self.splitter = TokenizerSplitter(tokenizer_source, hf_token=HF_TOKEN)
+        # tokenizer splitter uses model_id (or cache path inside LocalSentenceTransformerAdapter)
+        self.splitter = TokenizerSplitter(model_id, hf_token=HF_TOKEN)
 
-        # chroma wrapper
+        # chroma wrapper for persistent storage
         self.chroma = ChromaClientWrapper(persist_path=CHROMA_PERSIST_DIR, collection_name=CHROMA_COLLECTION)
 
     def _make_chunk_id(self, dataset_id: str, file_id: str, idx: int) -> str:
@@ -64,6 +53,9 @@ class IngestManager:
         return hashlib.sha1(raw.encode()).hexdigest()
 
     def _estimate_truncations(self, texts: List[str]) -> int:
+        """
+        Heuristic: if adapter exposes _tokenize_ids, use it to count texts that exceed max_input_tokens.
+        """
         truncated = 0
         tokenizer_fn = getattr(self.adapter, "_tokenize_ids", None)
         if not tokenizer_fn:
@@ -79,7 +71,18 @@ class IngestManager:
                 continue
         return truncated
 
-    def ingest(self, dataset_id: str, file_infos: List[Dict], chunk_size: int, chunk_overlap: int, collection_name: Optional[str] = None) -> Dict:
+    def ingest(
+        self,
+        dataset_id: str,
+        file_infos: List[Dict],
+        chunk_size: int,
+        chunk_overlap: int,
+        collection_name: Optional[str] = None,
+    ) -> Dict:
+        """
+        Synchronous ingest: extracts pages, splits into token-aware chunks,
+        embeds chunks in batches, upserts to Chroma (collection_name), writes ingest summary file.
+        """
         if chunk_size > self.max_input_tokens:
             raise ValueError(f"chunk_size {chunk_size} exceeds model max_input_tokens {self.max_input_tokens}")
 
@@ -117,6 +120,7 @@ class IngestManager:
                         "file_id": file_id,
                         "file_name": filename,
                         "page_no": page.get("page_no"),
+                        "section_name": page.get("section_name"),
                         "char_start": c.get("char_start"),
                         "char_end": c.get("char_end"),
                         "token_count": c.get("token_count"),
@@ -131,29 +135,35 @@ class IngestManager:
             tr_count = self._estimate_truncations(docs)
             total_truncated += tr_count
 
-            # embed & upsert in small batches (avoid building full embeddings list)
+            # get embeddings in batches
             batch_size = 32
+            embeddings = []
             for i in range(0, len(docs), batch_size):
                 batch_docs = docs[i:i+batch_size]
-                batch_ids = ids[i:i+batch_size]
-                batch_metas = metas[i:i+batch_size]
+                try:
+                    batch_embs = self.adapter.embed_texts(batch_docs, batch_size=batch_size)
+                except Exception as e:
+                    logger.exception("Embedding failed for batch: %s", e)
+                    raise
+                embeddings.extend(batch_embs)
 
-                embeddings = self.adapter.embed_texts(batch_docs, batch_size=batch_size)
-                if not embeddings:
-                    continue
-
-                if embedding_dim is None:
-                    embedding_dim = len(embeddings[0])
-
-                # attach embedding_dim to meta
-                for m in batch_metas:
+            if embeddings:
+                embedding_dim = len(embeddings[0])
+                for m in metas:
                     m["embedding_dim"] = embedding_dim
 
-                # upsert into chroma (Ingest per-dataset+model collection naming inside wrapper)
-                collection_used = self.chroma.upsert_for_dataset(dataset_id=dataset_id, model_name=self.model_id, ids=batch_ids, embeddings=embeddings, metadatas=batch_metas, documents=batch_docs)
-                logger.info("Upserted %d vectors for file %s into collection %s", len(batch_ids), filename, collection_used)
+                # upsert in target collection (collection_name passed from app.py)
+                collection_used = self.chroma.upsert_for_dataset(
+                    dataset_id=dataset_id,
+                    model_name=self.model_id,
+                    ids=ids,
+                    embeddings=embeddings,
+                    metadatas=metas,
+                    documents=docs,
+                    collection_name=collection_name
+                )
+                logger.info("Upserted %d vectors for file %s into collection %s", len(ids), filename, collection_used)
 
-        # final summary & persist metadata (note: use collection_name as canonical)
         summary = {
             "dataset_id": dataset_id,
             "chunks_indexed": total_chunks,
@@ -166,6 +176,6 @@ class IngestManager:
         meta_file = os.path.join(UPLOAD_DIR, dataset_id, "ingest_meta.json")
         os.makedirs(os.path.join(UPLOAD_DIR, dataset_id), exist_ok=True)
         with open(meta_file, "w", encoding="utf8") as fh:
-            json.dump(summary, fh, indent=2)
+            json.dump(summary, fh, ensure_ascii=False, indent=2)
 
         return summary

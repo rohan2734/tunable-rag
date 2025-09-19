@@ -4,3 +4,4 @@ __pycache__
 app.log
 chroma_store/
 uploads/
+.idea/

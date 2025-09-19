@@ -81,27 +81,38 @@ class Retriever:
         self,
         chroma_persist: str,
         chroma_collection: str,
-        embedding_model_id: str,
+        embedding_model_id: Optional[str] = None,
+        # legacy / alternate name supported:
+        embedding_model: Optional[str] = None,
         provider: str = "open_source",
         hf_token: Optional[str] = None,
         device: str = "cpu",
         max_input_tokens: Optional[int] = None,
         openai_api_key: Optional[str] = None,
     ):
-        if not embedding_model_id:
-            raise ValueError("embedding_model_id is required")
+        """
+        Accepts either embedding_model (older callers) or embedding_model_id.
+        """
+        # prefer explicit embedding_model_id, fallback to embedding_model
+        if embedding_model_id:
+            self.embedding_model_id = embedding_model_id
+        elif embedding_model:
+            self.embedding_model_id = embedding_model
+        else:
+            raise ValueError("embedding_model_id (or embedding_model) is required")
 
+        # init chroma searcher
         self.chroma = ChromaSearcher(chroma_persist, chroma_collection)
+
         # create adapter for chosen embedding model (query-time adapter)
         self.adapter = AdapterFactory.get_embedding_adapter(
-            model_id=embedding_model_id,
+            model_id=self.embedding_model_id,
             provider=provider,
             hf_token=hf_token,
             device=device,
             max_input_tokens=max_input_tokens,
             openai_api_key=openai_api_key,
         )
-        self.embedding_model_id = embedding_model_id
 
     def _embed_query(self, query: str) -> List[float]:
         emb_list = self.adapter.embed_texts([query], batch_size=1)
@@ -152,7 +163,7 @@ class Retriever:
         t3 = time.time()
         timings["db_fetch_ms"] = (t3 - t2) * 1000.0
 
-        # Normalize candidate_embs into a numpy array or empty list
+        # Normalize candidate_embs into a numpy array or None
         candidate_embs_np: Optional[np.ndarray]
         if candidate_embs is None:
             candidate_embs_np = None
@@ -181,10 +192,8 @@ class Retriever:
         # 4) MMR selection or top-k
         t4 = time.time()
         final_indices = list(range(min(k, len(candidates))))
-        # Correct boolean checks: don't use numpy arrays in truth context
         if use_mmr and (candidate_embs_np is not None) and (candidate_embs_np.shape[0] > 0):
             try:
-                # convert candidate_embs_np to python list-of-lists for mmr_select which expects that
                 cand_list = candidate_embs_np.tolist()
                 selected_indices = mmr_select(q_emb, cand_list, k=k, lambda_mult=lambda_mult)
                 final_indices = selected_indices
@@ -192,7 +201,6 @@ class Retriever:
                 logger.exception("MMR selection failed, falling back to top-k: %s", e)
                 final_indices = list(range(min(k, len(candidates))))
         else:
-            # If not using MMR, pick top-k by chroma score (already sorted by query)
             final_indices = list(range(min(k, len(candidates))))
         t5 = time.time()
         timings["postprocess_ms"] = (t5 - t4) * 1000.0

@@ -6,26 +6,14 @@
   <component name="ChangeListManager">
     <list default="true" id="84870ccd-3804-4dfd-8a9d-dd731963e488" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/.gitignore" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/tunable_rag.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/tunable_rag.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/celery_check.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/chroma_progress.py" beforeDir="false" afterPath="$PROJECT_DIR$/chroma_progress.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/chroma_store/chroma.sqlite3" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/config.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/download_model.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/generate_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/generate_api.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/retriever_api.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/retriever_api.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/core/chroma_wrapper.py" beforeDir="false" afterPath="$PROJECT_DIR$/core/chroma_wrapper.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/core/ingest_manager.py" beforeDir="false" afterPath="$PROJECT_DIR$/core/ingest_manager.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/core/retriever.py" beforeDir="false" afterPath="$PROJECT_DIR$/core/retriever.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/streamlit_app.py" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/streamlit_app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/readme.md" beforeDir="false" afterPath="$PROJECT_DIR$/readme.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/redis_ping.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/uploads/0ae2931b-62c9-40dd-bd1d-f64f31742e21/computer_science_essay.pdf" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/uploads/2c5c0df6-c09d-4bb9-837e-20f2fa6d7ff5/computer_science_essay.pdf" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/workers/celery_app.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/workers/tasks.py" beforeDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -53,13 +41,13 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;D:/startup/aiplanet/tunable_rag&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "RunOnceActivity.OpenProjectViewOnStart": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "last_opened_file_path": "D:/coding/multimodal-RAG"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="D:\startup\aiplanet\tunable_rag" />
