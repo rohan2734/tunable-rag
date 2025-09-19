@@ -1,4 +1,6 @@
 .env
 models/
-.idea/
-__py__cache__/
+__pycache__
+app.log
+chroma_store/
+uploads/
